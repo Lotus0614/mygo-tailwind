@@ -1,4 +1,4 @@
-package tailwind
+package core
 
 import (
 	"strings"

@@ -398,24 +398,27 @@ tw.Class("transition duration-200 ease-out exit-duration-120 exit-ease-in hover:
 
 ```text
 .
-├── PLAN.md            # Full design plan and trade-offs (Chinese)
-├── README.md          # English README
-├── README.zh-CN.md    # Chinese README
-├── LICENSE            # MIT license
-├── plugin.go          # mygo.Plugin
-├── doc.go             # Package documentation
-├── engine.go          # Config / Engine / default API / cache
-├── theme.go           # Theme, default palette, With* methods
-├── parse.go           # Variants, grouping, dark pairing, transition assembly
-├── utilities.go       # Utility to style.Attr mappings
-├── transition.go      # transition/duration/ease/delay/exit-*
-├── helpers.go         # Join / If / IfElse / Group
-├── register.go        # Register / RegisterClasses / UtilityContext / patterns
-├── tailwind_test.go   # Unit tests
-├── register_test.go   # Custom registration tests
-├── render_test.go     # Tester rendering, hover/pressed/focus and transition tests
-├── examples/board/    # Static pastel kanban board using this plugin
-└── examples/todo/     # Interactive animated todo app (add/toggle/filter/delete)
+├── .gitignore
+├── go.mod / go.sum
+├── LICENSE
+├── README.md              # English README
+├── README.zh-CN.md        # Chinese README
+├── tailwind.go            # Public API facade (package tailwind)
+├── tailwind_test.go       # Public API smoke test
+├── docs/
+│   └── PLAN.md            # Full design plan and trade-offs (Chinese)
+├── internal/core/
+│   ├── engine.go          # Config / Engine / default API / cache
+│   ├── theme.go           # Theme, default palette, With* methods
+│   ├── parse.go           # Variants, grouping, dark pairing, transition assembly
+│   ├── utilities.go       # Utility to style.Attr mappings
+│   ├── transition.go      # transition/duration/ease/delay/exit-*
+│   ├── helpers.go         # Join / If / IfElse / Group
+│   ├── register.go        # Register / RegisterClasses / UtilityContext / patterns
+│   └── *_test.go          # Unit, registration, and Tester rendering tests
+└── examples/
+    ├── board/             # Static pastel kanban board using this plugin
+    └── todo/              # Interactive animated todo app (add/toggle/filter/delete)
 ```
 
 ## Testing

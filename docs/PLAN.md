@@ -26,24 +26,27 @@ ui.Column().
 ```text
 mygo-tailwind/
 ├── go.mod / go.sum
-├── PLAN.md
+├── .gitignore
 ├── README.md / README.zh-CN.md
 ├── LICENSE
-├── plugin.go          // Plugin 变量
-├── doc.go             // 包文档
-├── theme.go           // Theme、DefaultTheme、With* 方法
-├── engine.go          // Config、Engine、Class/Attrs/Style/Parse、缓存
-├── parse.go           // token、变体、分组、dark 配色、样式层组装
-├── utilities.go       // 单个 utility → style.Attr 的映射
-├── transition.go      // transition/duration/ease/delay/exit-* → ui.Animate
-├── helpers.go         // Join / If / IfElse / Group
-├── register.go        // Register / RegisterClasses / UtilityContext / pattern
-├── tailwind_test.go   // 单元测试
-├── register_test.go   // 自定义注册测试
-├── render_test.go     // Tester 渲染与状态/过渡测试
+├── tailwind.go            // 公开 API 门面与 Plugin 变量
+├── tailwind_test.go       // 公开 API 冒烟测试
+├── docs/
+│   └── PLAN.md            // 设计计划
+├── internal/core/
+│   ├── theme.go           // Theme、DefaultTheme、With* 方法
+│   ├── engine.go          // Config、Engine、Class/Attrs/Style/Parse、缓存
+│   ├── parse.go           // token、变体、分组、dark 配色、样式层组装
+│   ├── utilities.go       // 单个 utility → style.Attr 的映射
+│   ├── transition.go      // transition/duration/ease/delay/exit-* → ui.Animate
+│   ├── helpers.go         // Join / If / IfElse / Group
+│   ├── register.go        // Register / RegisterClasses / UtilityContext / pattern
+│   ├── tailwind_test.go   // 单元测试
+│   ├── register_test.go   // 自定义注册测试
+│   └── render_test.go     // Tester 渲染与状态/过渡测试
 └── examples/
-    ├── board/         // 静态粉彩看板
-    └── todo/          // 可交互、带动效的待办应用
+    ├── board/             // 静态粉彩看板
+    └── todo/              // 可交互、带动效的待办应用
 ```
 
 模块路径：`github.com/Lotus0614/mygo-tailwind`，包名 `tailwind`，推荐导入别名：

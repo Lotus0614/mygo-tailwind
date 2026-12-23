@@ -398,24 +398,27 @@ tw.Class("transition duration-200 ease-out exit-duration-120 exit-ease-in hover:
 
 ```text
 .
-├── PLAN.md            # 完整设计计划和取舍
-├── README.md          # 英文 README
-├── README.zh-CN.md    # 中文 README
-├── LICENSE            # MIT 许可证
-├── plugin.go          # mygo.Plugin
-├── doc.go             # 包文档
-├── engine.go          # Config / Engine / 默认 API / 缓存
-├── theme.go           # Theme、默认色板、With* 方法
-├── parse.go           # 变体解析、分组、dark 配对、过渡组装
-├── utilities.go       # 各 utility 到 style.Attr 的映射
-├── transition.go      # transition/duration/ease/delay/exit-*
-├── helpers.go         # Join / If / IfElse / Group
-├── register.go        # Register / RegisterClasses / UtilityContext / pattern
-├── tailwind_test.go   # 单元测试
-├── register_test.go   # 自定义注册测试
-├── render_test.go     # Tester 渲染、hover/pressed/focus 与过渡测试
-├── examples/board/    # 静态粉彩看板示例
-└── examples/todo/     # 可交互、带动效的待办应用（添加/勾选/筛选/删除）
+├── .gitignore
+├── go.mod / go.sum
+├── LICENSE
+├── README.md              # 英文 README
+├── README.zh-CN.md        # 中文 README
+├── tailwind.go            # 公开 API 入口（package tailwind）
+├── tailwind_test.go       # 公开 API 冒烟测试
+├── docs/
+│   └── PLAN.md            # 完整设计计划和取舍
+├── internal/core/
+│   ├── engine.go          # Config / Engine / 默认 API / 缓存
+│   ├── theme.go           # Theme、默认色板、With* 方法
+│   ├── parse.go           # 变体解析、分组、dark 配对、过渡组装
+│   ├── utilities.go       # 各 utility 到 style.Attr 的映射
+│   ├── transition.go      # transition/duration/ease/delay/exit-*
+│   ├── helpers.go         # Join / If / IfElse / Group
+│   ├── register.go        # Register / RegisterClasses / UtilityContext / pattern
+│   └── *_test.go          # 单元、注册和 Tester 渲染测试
+└── examples/
+    ├── board/             # 静态粉彩看板示例
+    └── todo/              # 可交互、带动效的待办应用（添加/勾选/筛选/删除）
 ```
 
 ## 测试
