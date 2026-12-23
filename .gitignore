@@ -1,0 +1,12 @@
+# Build outputs
+/build/
+/dist/
+*.exe
+*.test
+*.out
+
+# OS / editor noise
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
