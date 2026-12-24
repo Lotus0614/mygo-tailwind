@@ -79,6 +79,8 @@ func Attrs(classes ...string) []style.Attr
 func Style(el ui.Element, classes ...string) ui.Element
 func Group(el ui.Element, classes ...string) ui.Element
 func Parse(classes ...string) (style.Attr, error)
+func Animate(classes string) style.Attr
+func ParseAnimation(classes string) (style.Attr, error)
 
 // Class-string helpers
 func Join(classes ...string) string
@@ -102,10 +104,13 @@ func (e *Engine) Attrs(classes ...string) []style.Attr
 func (e *Engine) Style(el ui.Element, classes ...string) ui.Element
 func (e *Engine) Group(el ui.Element, classes ...string) ui.Element
 func (e *Engine) Parse(classes ...string) (style.Attr, error)
+func (e *Engine) Animate(classes string) style.Attr
+func (e *Engine) ParseAnimation(classes string) (style.Attr, error)
 ```
 
 - `Class`, `Attrs`, `Style`, and `Group` panic on an invalid class; the message includes the offending token.
 - `Parse` returns an error, useful for tests, config validation, or dynamic class names.
+- `Animate` applies one named keyframe animation and creates live MyGo animated values; see [Keyframe Animations](#keyframe-animations).
 - `Attrs` returns the individual attrs so they can be composed with `s.Of`, `s.When`, `s.Dynamic`, etc.
 - `Group` calls native `el.Group()` and applies classes, for descendants using `group-hover:*` / `group-pressed:*`.
 - `Join` normalizes whitespace and skips empty strings; `If` and `IfElse` help build static class names conditionally at runtime. Reactive conditions still use `s.When` with `tw.Class`.
@@ -384,13 +389,89 @@ tw.Class("transition duration-200 ease-out exit-duration-120 exit-ease-in hover:
 - Spring presets keep native `ui.Smooth` / `ui.Snappy` / `ui.Bouncy`. If `duration-*` is also given, it sets the spring period. Spring tokens ignore curve tokens like `ease-in/out/linear`.
 - These utilities compile to `ui.Animate(&ui.Transition{...})`, so MyGo's Reduce Motion setting automatically applies.
 
+## Keyframe Animations
+
+Named keyframe animations live in `Theme.Animations`, mirroring Tailwind's `--animate-*` theme tokens. Define a custom animation and apply it with `Animate`:
+
+```go
+theme := tw.DefaultTheme().WithAnimations(map[string]tw.Animation{
+    "wave": {
+        Duration: 900 * time.Millisecond,
+        Repeat:   ui.RepeatForever,
+        Tracks: []tw.Track{{
+            Property: tw.PropertyRotate,
+            Keyframes: []tw.Keyframe{
+                {At: 0, Value: 0},
+                {At: 0.25, Value: 12, Ease: ui.EaseOut},
+                {At: 0.5, Value: -10, Ease: ui.EaseInOut},
+                {At: 1, Value: 0, Ease: ui.EaseInOut},
+            },
+        }},
+    },
+})
+eng := tw.New(tw.Config{Theme: theme})
+
+ui.Box().Style(
+    tw.Class("w-12 h-12 rounded-full bg-pink-300"),
+    eng.Animate("animate-wave"),
+)
+```
+
+The default theme ships these animations:
+
+```text
+animate-spin       1s    Rotate 0 -> 360
+animate-ping       1s    Scale 1 -> 2 -> 1, Opacity 1 -> 0
+animate-pulse      2s    Opacity 1 -> 0.5 -> 1
+animate-bounce     1s    Y 0 -> -10 -> 0 -> -5 -> 0 DIP
+animate-float      2.6s  Y 0 -> -4 -> 0 -> 4 -> 0 DIP
+animate-wiggle     1.2s  Rotate 0 -> 3 -> 0 -> -3 -> 0
+animate-heartbeat  1.2s  Scale 1 -> 1.25 -> 1 -> 1.18 -> 1
+animate-none       no animation
+```
+
+```go
+type Animation struct {
+    Duration    time.Duration
+    Tracks      []Track
+    Repeat      int // 0 plays once; ui.RepeatForever loops
+    Alternate   bool
+    Delay       time.Duration
+    RepeatDelay time.Duration
+}
+
+type Track struct {
+    Property  Property
+    Keyframes []Keyframe
+}
+
+type Keyframe struct {
+    At    float32    // fraction of Duration, 0..1
+    Value float32    // DIP for X/Y, multiplier for Scale, degrees for Rotate, 0..1 for Opacity
+    Ease  ui.Easing // shapes the segment arriving at this keyframe; nil is linear
+}
+
+// Property is PropertyX, PropertyY, PropertyScale, PropertyRotate, or PropertyOpacity.
+```
+
+- One `animate-{name}` class per element. `tw.Join("animate-float", tw.If(ok, "animate-wiggle"))` would be two and is rejected; put multiple properties in one `Animation` with multiple tracks instead.
+- `Animate("")` and `Animate("animate-none")` return a no-op attr. `Animate("p-4")`, `hover:animate-spin`, and unknown names are errors.
+- `animate-*` is not a style utility: `Class`, `Attrs`, `Style`, `Parse`, and `RegisterClasses` recipes reject it with a hint to use `Animate`. The `animate-` prefix is reserved; `Register` patterns may not use it.
+- Call `Animate` while building the view, directly as an argument to `Element.Style(...)`, once per animated element. The returned attr owns stateful `*ui.Animated` values: do not cache it, share it between elements, or put it inside `s.When` / `s.Dynamic`. `ParseAnimation` returns an error instead of panicking but still creates live values and must also be called during the view build.
+- There are no parameterized animation classes, options, or variants. To tune duration or amplitude, define or replace a named animation in `Theme.Animations` (for example `"spin-slow"` or override `"spin"`). `Theme.WithAnimations` deep-copies definitions.
+- Each track becomes one native `ui.Keyframes`. `X/Y/Scale/Rotate` tracks become one `ui.AnimatedPose` applied with `ui.LivePose`; opacity becomes `ui.LiveOpacity`. Style pose and opacity still compose underneath, so static transforms, `Enter`/`Exit`, and `transition-*` can coexist.
+- Opacity tracks set `KeyframeOptions.NonMotion`, so they keep fading under Reduce Motion; position, rotation, and scale tracks snap to their last keyframe. End motion tracks at their neutral value (`0`, or `1` for scale) so the reduced-motion state looks normal.
+- For play/pause, seeking, timelines, or one-off fully custom motion, use MyGo's native `ui.Keyframes`, `ui.Timeline`, `ui.LivePose`, and `ui.LiveOpacity` directly.
+
 ## Not Supported
 
 - Responsive breakpoints: `sm:`, `md:`, `lg:`, `xl:`, `2xl:`
 - Nested states: `hover:focus:*`
 - Child/sibling selectors: `space-x-*`, `divide-*`, `first:`, `last:`, `odd:`
 - Pseudo-elements: `before:`, `after:`, `placeholder:`, `file:`
-- Keyframe loop animations: `animate-spin|pulse|bounce|ping` (these need `ui.Loop` / `ui.Keyframes` or animation components)
+- Multiple `animate-*` classes on one element; combine properties into one named `Animation`
+- Parameterized animation classes like `animate-float-5-2600`, arbitrary CSS animation shorthand `animate-[...]`, and animation pattern registration
+- State variants on animations, e.g. `hover:animate-spin`, `motion-reduce:animate-none`
 - CSS Grid, gradients, advanced filters, `ring-*`, `outline-*`, `backdrop-*`
 - `hover:` and friends only map to states MyGo natively supports; they cannot be triggered arbitrarily on every element as in browser CSS
 
@@ -413,6 +494,7 @@ tw.Class("transition duration-200 ease-out exit-duration-120 exit-ease-in hover:
 │   ├── parse.go           # Variants, grouping, dark pairing, transition assembly
 │   ├── utilities.go       # Utility to style.Attr mappings
 │   ├── transition.go      # transition/duration/ease/delay/exit-*
+│   ├── animation.go       # Named keyframe animations, animate-* application
 │   ├── helpers.go         # Join / If / IfElse / Group
 │   ├── register.go        # Register / RegisterClasses / UtilityContext / patterns
 │   └── *_test.go          # Unit, registration, and Tester rendering tests

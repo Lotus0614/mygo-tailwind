@@ -79,6 +79,21 @@ func Parse(classes ...string) (s.Attr, error) {
 	return defaultEngine.Parse(classes...)
 }
 
+// Animate resolves one animate-* class (or animate-none) with the default
+// engine and returns a style attr carrying its live animation values. Call it
+// while building the view, once per animated element. It panics on an invalid
+// class.
+func Animate(classes string) s.Attr {
+	return defaultEngine.Animate(classes)
+}
+
+// ParseAnimation is like Animate but reports invalid classes as an error
+// instead of panicking. It still creates live animation values, so call it
+// while building the view as well.
+func ParseAnimation(classes string) (s.Attr, error) {
+	return defaultEngine.ParseAnimation(classes)
+}
+
 // Class resolves classes into one style attr bundle. It panics on an invalid
 // class, with the offending token in the panic message.
 func (e *Engine) Class(classes ...string) s.Attr {
@@ -117,6 +132,26 @@ func (e *Engine) Parse(classes ...string) (s.Attr, error) {
 		return s.Attr{}, r.err
 	}
 	return r.bundle, nil
+}
+
+// Animate resolves one animate-* class (or animate-none) and returns a style
+// attr carrying live animation values for the element. The values are created
+// per call and are not cached; call Animate while building the view, directly
+// in Element.Style(...), once per animated element. It panics on an invalid
+// class.
+func (e *Engine) Animate(classes string) s.Attr {
+	attr, err := e.ParseAnimation(classes)
+	if err != nil {
+		panic("tailwind: " + err.Error())
+	}
+	return attr
+}
+
+// ParseAnimation is like Animate but returns an error instead of panicking.
+// It still creates live animation values, so call it while building the view
+// as well.
+func (e *Engine) ParseAnimation(classes string) (s.Attr, error) {
+	return e.animationAttr(classes)
 }
 
 func (e *Engine) result(key string) parseResult {

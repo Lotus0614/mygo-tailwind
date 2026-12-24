@@ -108,6 +108,9 @@ func (p *classParser) emitToken(raw string) error {
 		return fmt.Errorf("class %q has an empty utility", raw)
 	}
 	variants := parts[:len(parts)-1]
+	if strings.HasPrefix(utility, "animate-") {
+		return fmt.Errorf("class %q: animate-* classes are animations, not style utilities; use Animate(...) or ParseAnimation(...) instead of Class/Parse", raw)
+	}
 
 	// Recipes expand to ordinary class tokens in place so their attributes keep
 	// token order and transition options compose with surrounding classes.

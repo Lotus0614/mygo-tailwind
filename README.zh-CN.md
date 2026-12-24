@@ -79,6 +79,8 @@ func Attrs(classes ...string) []style.Attr
 func Style(el ui.Element, classes ...string) ui.Element
 func Group(el ui.Element, classes ...string) ui.Element
 func Parse(classes ...string) (style.Attr, error)
+func Animate(classes string) style.Attr
+func ParseAnimation(classes string) (style.Attr, error)
 
 // 类名辅助
 func Join(classes ...string) string
@@ -102,10 +104,13 @@ func (e *Engine) Attrs(classes ...string) []style.Attr
 func (e *Engine) Style(el ui.Element, classes ...string) ui.Element
 func (e *Engine) Group(el ui.Element, classes ...string) ui.Element
 func (e *Engine) Parse(classes ...string) (style.Attr, error)
+func (e *Engine) Animate(classes string) style.Attr
+func (e *Engine) ParseAnimation(classes string) (style.Attr, error)
 ```
 
 - `Class` / `Attrs` / `Style` / `Group` 遇到非法类名会 panic，消息里带出错的 token。
 - `Parse` 返回 error，适合测试、配置校验或动态类名。
+- `Animate` 应用一个命名关键帧动画，并为元素创建原生 MyGo 动画值，见[关键帧动画](#关键帧动画)。
 - `Attrs` 返回拆开的属性切片，适合交给 `s.Of`、`s.When`、`s.Dynamic` 等组合。
 - `Group` 调用原生 `el.Group()` 并应用样式，用于让子元素的 `group-hover:*` / `group-pressed:*` 生效。
 - `Join` 归一化空白并跳过空字符串；`If` / `IfElse` 方便在运行时拼静态类名。响应式条件仍用 `s.When` + `tw.Class`。
@@ -384,13 +389,89 @@ tw.Class("transition duration-200 ease-out exit-duration-120 exit-ease-in hover:
 - 弹簧预设保持原生 `ui.Smooth` / `ui.Snappy` / `ui.Bouncy`；同时给 `duration-*` 时，用它设置弹簧周期。弹簧类忽略 `ease-in/out/linear` 等曲线。
 - 这些类最终都变成 `ui.Animate(&ui.Transition{...})`，是否播放由 MyGo 的“减少动效”设置自动处理。
 
+## 关键帧动画
+
+命名关键帧动画放在 `Theme.Animations` 里，对应 Tailwind 的 `--animate-*` 主题变量。定义自定义动画后用 `Animate` 应用：
+
+```go
+theme := tw.DefaultTheme().WithAnimations(map[string]tw.Animation{
+    "wave": {
+        Duration: 900 * time.Millisecond,
+        Repeat:   ui.RepeatForever,
+        Tracks: []tw.Track{{
+            Property: tw.PropertyRotate,
+            Keyframes: []tw.Keyframe{
+                {At: 0, Value: 0},
+                {At: 0.25, Value: 12, Ease: ui.EaseOut},
+                {At: 0.5, Value: -10, Ease: ui.EaseInOut},
+                {At: 1, Value: 0, Ease: ui.EaseInOut},
+            },
+        }},
+    },
+})
+eng := tw.New(tw.Config{Theme: theme})
+
+ui.Box().Style(
+    tw.Class("w-12 h-12 rounded-full bg-pink-300"),
+    eng.Animate("animate-wave"),
+)
+```
+
+默认主题自带这些动画：
+
+```text
+animate-spin       1s    Rotate 0 -> 360
+animate-ping       1s    Scale 1 -> 2 -> 1，Opacity 1 -> 0
+animate-pulse      2s    Opacity 1 -> 0.5 -> 1
+animate-bounce     1s    Y 0 -> -10 -> 0 -> -5 -> 0 DIP
+animate-float      2.6s  Y 0 -> -4 -> 0 -> 4 -> 0 DIP
+animate-wiggle     1.2s  Rotate 0 -> 3 -> 0 -> -3 -> 0
+animate-heartbeat  1.2s  Scale 1 -> 1.25 -> 1 -> 1.18 -> 1
+animate-none       无动画
+```
+
+```go
+type Animation struct {
+    Duration    time.Duration
+    Tracks      []Track
+    Repeat      int // 0 播放一次；ui.RepeatForever 循环
+    Alternate   bool
+    Delay       time.Duration
+    RepeatDelay time.Duration
+}
+
+type Track struct {
+    Property  Property
+    Keyframes []Keyframe
+}
+
+type Keyframe struct {
+    At    float32    // 占 Duration 的比例，0..1
+    Value float32    // X/Y 为 DIP，Scale 为倍率，Rotate 为角度，Opacity 为 0..1
+    Ease  ui.Easing // 到达这一帧这一段的曲线；nil 为线性
+}
+
+// Property 可取 PropertyX、PropertyY、PropertyScale、PropertyRotate、PropertyOpacity。
+```
+
+- 一个元素只能有一个 `animate-{name}` 类。`tw.Join("animate-float", tw.If(ok, "animate-wiggle"))` 会产生两个并被拒绝；多个属性请写进同一个 `Animation` 的多条 track。
+- `Animate("")` 和 `Animate("animate-none")` 返回空属性；`Animate("p-4")`、`hover:animate-spin`、未知动画名都会报错。
+- `animate-*` 不是普通样式工具类：`Class`、`Attrs`、`Style`、`Parse` 和 `RegisterClasses` 配方都会拒绝，并提示改用 `Animate`。`animate-` 前缀保留，`Register` 模式不能使用它。
+- `Animate` 必须在构建视图时直接写进 `Element.Style(...)`，每个带动画的元素调用一次。返回的属性包含有状态的 `*ui.Animated` 值：不要缓存、不要跨元素共享，也不要放进 `s.When` / `s.Dynamic`。`ParseAnimation` 只是把 panic 换成 error，同样会创建动画值，也必须在视图构建期间调用。
+- 不支持参数化动画类、选项对象或状态变体。要调整周期或振幅，就在 `Theme.Animations` 里定义或覆盖一个有名字的动画（例如 `"spin-slow"`，或覆盖 `"spin"`）。`Theme.WithAnimations` 会深拷贝定义。
+- 每条 track 生成一个原生 `ui.Keyframes`；`X/Y/Scale/Rotate` 合并进一个 `ui.AnimatedPose` 交给 `ui.LivePose`，透明度交给 `ui.LiveOpacity`。它们叠在样式自身的姿态和透明度之上，因此可和静态变换、`Enter`/`Exit`、`transition-*` 共存。
+- 透明度 track 会设置 `KeyframeOptions.NonMotion`，减少动效时继续淡入淡出；位置、旋转、缩放 track 会停在最后一帧。运动类 track 的最后一帧应回到中性值（位置/旋转为 `0`，缩放为 `1`），这样减少动效时停在正常外观。
+- 需要播放/暂停、拖动进度、时间线或一次性完全自定义动效时，直接使用 MyGo 原生的 `ui.Keyframes`、`ui.Timeline`、`ui.LivePose`、`ui.LiveOpacity`。
+
 ## 暂不支持
 
 - 响应式断点：`sm:`、`md:`、`lg:`、`xl:`、`2xl:`
 - 嵌套状态：`hover:focus:*`
 - 子元素/兄弟选择器：`space-x-*`、`divide-*`、`first:`、`last:`、`odd:`
 - 伪元素：`before:`、`after:`、`placeholder:`、`file:`
-- 关键帧循环动画：`animate-spin|pulse|bounce|ping`（需要接 `ui.Loop` / `ui.Keyframes` 动效组件）
+- 同一个元素写多个 `animate-*` 类；多属性动效请合并进一个命名 `Animation`
+- 参数化动画类（如 `animate-float-5-2600`）、任意 CSS animation shorthand（`animate-[...]`）以及动画模式注册
+- 动画上的状态变体，例如 `hover:animate-spin`、`motion-reduce:animate-none`
 - CSS Grid、渐变、滤镜高级类、`ring-*`、`outline-*`、`backdrop-*`
 - 伪类 `hover:` 等只映射原生支持的状态，不能像浏览器 CSS 一样对所有元素任意触发
 
@@ -413,6 +494,7 @@ tw.Class("transition duration-200 ease-out exit-duration-120 exit-ease-in hover:
 │   ├── parse.go           # 变体解析、分组、dark 配对、过渡组装
 │   ├── utilities.go       # 各 utility 到 style.Attr 的映射
 │   ├── transition.go      # transition/duration/ease/delay/exit-*
+│   ├── animation.go       # 命名关键帧动画与 animate-* 应用
 │   ├── helpers.go         # Join / If / IfElse / Group
 │   ├── register.go        # Register / RegisterClasses / UtilityContext / pattern
 │   └── *_test.go          # 单元、注册和 Tester 渲染测试

@@ -2,9 +2,11 @@ package tailwind_test
 
 import (
 	"testing"
+	"time"
 
 	tw "github.com/Lotus0614/mygo-tailwind"
 	s "github.com/egoist/mygo/style"
+	"github.com/egoist/mygo/ui"
 )
 
 func TestPublicFacade(t *testing.T) {
@@ -32,6 +34,39 @@ func TestPublicFacade(t *testing.T) {
 	}
 	if tw.Plugin.Name != "tailwind" {
 		t.Errorf("Plugin.Name = %q, want tailwind", tw.Plugin.Name)
+	}
+
+	waveTheme := tw.DefaultTheme().WithAnimations(map[string]tw.Animation{
+		"wave": {
+			Duration: time.Second,
+			Repeat:   ui.RepeatForever,
+			Tracks: []tw.Track{{
+				Property: tw.PropertyRotate,
+				Keyframes: []tw.Keyframe{
+					{At: 0, Value: 0},
+					{At: 1, Value: 12, Ease: ui.EaseInOut},
+				},
+			}},
+		},
+	})
+	animEngine := tw.New(tw.Config{Theme: waveTheme})
+	tt := ui.NewTester(func() {
+		if attr, err := tw.ParseAnimation("animate-pulse"); err != nil || attr == (s.Attr{}) {
+			t.Errorf("tw.ParseAnimation(animate-pulse) = (%v, %v), want a live attr", attr, err)
+		}
+		if attr, err := animEngine.ParseAnimation("animate-wave"); err != nil || attr == (s.Attr{}) {
+			t.Errorf("animEngine.ParseAnimation(animate-wave) = (%v, %v), want a live attr", attr, err)
+		}
+		if attr, err := animEngine.ParseAnimation("animate-none"); err != nil || attr != (s.Attr{}) {
+			t.Errorf("animEngine.ParseAnimation(animate-none) = (%v, %v), want no-op", attr, err)
+		}
+	}, 10, 10)
+	tt.Close()
+	if _, err := tw.ParseAnimation("animate-nope"); err == nil {
+		t.Errorf("ParseAnimation should reject unknown animations")
+	}
+	if _, err := tw.Parse("animate-spin"); err == nil {
+		t.Errorf("Parse should direct animate-* classes to Animate")
 	}
 
 	theme := tw.DefaultTheme().WithColors(map[string]s.Color{"brand": s.Hex("#123456")})

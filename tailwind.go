@@ -6,6 +6,11 @@
 // transitions and exit timing are applied by MyGo's native layout and
 // animation engine. There is no WebView or CSS engine.
 //
+// Keyframe animations are element-level values rather than cached style
+// attributes. Define named animations in Theme.Animations and apply one with
+// Animate("animate-name"); it creates native ui.Keyframes values for that
+// element and returns a style.Attr carrying ui.LivePose / ui.LiveOpacity.
+//
 // The package-level Class, Attrs, Style, Group and Parse helpers use a shared
 // default Engine with the default theme and strict unknown-class handling.
 // Create an Engine with New for a custom theme, lenient unknown classes, or
@@ -38,6 +43,30 @@ type UtilityContext = core.UtilityContext
 // UtilityHandler resolves a custom utility pattern registered with Register.
 // args holds the text each named {placeholder} matched.
 type UtilityHandler = core.UtilityHandler
+
+// Property is a paint-time channel an animation can drive.
+type Property = core.Property
+
+// Animated channels.
+const (
+	PropertyX       = core.PropertyX
+	PropertyY       = core.PropertyY
+	PropertyScale   = core.PropertyScale
+	PropertyRotate  = core.PropertyRotate
+	PropertyOpacity = core.PropertyOpacity
+)
+
+// Keyframe is one stop of an animation track. At is a fraction of the
+// animation's Duration in 0..1; Ease shapes the segment arriving at this stop.
+type Keyframe = core.Keyframe
+
+// Track is one animated Property and its keyframes.
+type Track = core.Track
+
+// Animation describes one named animate-* animation. Define or replace named
+// animations with Theme.WithAnimations; Animate creates the stateful MyGo
+// animated values per element when it is called.
+type Animation = core.Animation
 
 // New creates an Engine. A zero Config uses the default theme.
 func New(cfg Config) *Engine {
@@ -77,6 +106,21 @@ func Group(el ui.Element, classes ...string) ui.Element {
 // as an error instead of panicking.
 func Parse(classes ...string) (s.Attr, error) {
 	return core.Parse(classes...)
+}
+
+// Animate resolves one animate-* class (or animate-none) with the default
+// engine and returns a style attr carrying its live animation values. Call it
+// while building the view, once per animated element. It panics on an invalid
+// class.
+func Animate(classes string) s.Attr {
+	return core.Animate(classes)
+}
+
+// ParseAnimation is like Animate but reports invalid classes as an error
+// instead of panicking. It still creates live animation values, so call it
+// while building the view as well.
+func ParseAnimation(classes string) (s.Attr, error) {
+	return core.ParseAnimation(classes)
 }
 
 // Join combines class strings into one normalized class list.

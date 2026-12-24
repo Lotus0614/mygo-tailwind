@@ -123,6 +123,9 @@ func (e *Engine) Register(pattern string, fn UtilityHandler) error {
 	if fn == nil {
 		return fmt.Errorf("tailwind: nil handler for pattern %q", pattern)
 	}
+	if strings.HasPrefix(pattern, "animate-") {
+		return fmt.Errorf("tailwind: pattern %q uses the reserved animate- prefix; define animations in Theme.Animations", pattern)
+	}
 	rule, err := compilePattern(pattern)
 	if err != nil {
 		return err
@@ -154,6 +157,9 @@ func (e *Engine) Register(pattern string, fn UtilityHandler) error {
 func (e *Engine) RegisterClasses(name, classes string) error {
 	if !validTokenName(name) {
 		return fmt.Errorf("tailwind: invalid class recipe name %q", name)
+	}
+	if strings.HasPrefix(name, "animate-") {
+		return fmt.Errorf("tailwind: class recipe name %q uses the reserved animate- prefix; define animations in Theme.Animations", name)
 	}
 	tokens := strings.Fields(classes)
 	if len(tokens) == 0 {

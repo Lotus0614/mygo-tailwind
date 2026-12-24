@@ -19,27 +19,58 @@ type Theme struct {
 	FontSize map[string]float32
 	// Shadows maps a shadow suffix to a box shadow; "" is the bare "shadow" class.
 	Shadows map[string]s.BoxShadow
+	// Animations maps an animate-* suffix to its named keyframe animation:
+	// "spin" is animate-spin. "none" is reserved for animate-none.
+	Animations map[string]Animation
 }
 
 // DefaultTheme returns a fresh copy of the built-in theme.
 func DefaultTheme() Theme {
 	return Theme{
-		Colors:   defaultColors(),
-		Spacing:  defaultSpacing(),
-		Radius:   defaultRadius(),
-		FontSize: defaultFontSizes(),
-		Shadows:  defaultShadows(),
+		Colors:     defaultColors(),
+		Spacing:    defaultSpacing(),
+		Radius:     defaultRadius(),
+		FontSize:   defaultFontSizes(),
+		Shadows:    defaultShadows(),
+		Animations: defaultAnimations(),
 	}
 }
 
 // Clone returns a deep copy of the theme.
 func (t Theme) Clone() Theme {
 	out := Theme{
-		Colors:   maps.Clone(t.Colors),
-		Spacing:  maps.Clone(t.Spacing),
-		Radius:   maps.Clone(t.Radius),
-		FontSize: maps.Clone(t.FontSize),
-		Shadows:  maps.Clone(t.Shadows),
+		Colors:     maps.Clone(t.Colors),
+		Spacing:    maps.Clone(t.Spacing),
+		Radius:     maps.Clone(t.Radius),
+		FontSize:   maps.Clone(t.FontSize),
+		Shadows:    maps.Clone(t.Shadows),
+		Animations: cloneAnimations(t.Animations),
+	}
+	return out
+}
+
+func cloneAnimations(in map[string]Animation) map[string]Animation {
+	if in == nil {
+		return nil
+	}
+	out := make(map[string]Animation, len(in))
+	for name, anim := range in {
+		out[name] = cloneAnimation(anim)
+	}
+	return out
+}
+
+func cloneAnimation(in Animation) Animation {
+	out := in
+	if in.Tracks == nil {
+		return out
+	}
+	out.Tracks = make([]Track, len(in.Tracks))
+	for i, track := range in.Tracks {
+		out.Tracks[i] = track
+		if track.Keyframes != nil {
+			out.Tracks[i].Keyframes = append([]Keyframe(nil), track.Keyframes...)
+		}
 	}
 	return out
 }
@@ -95,8 +126,22 @@ func (t Theme) WithShadows(overrides map[string]s.BoxShadow) Theme {
 	return out
 }
 
+// WithAnimations returns a clone of the theme with the given named animations
+// added or replaced. The name "none" is reserved for animate-none. Animation
+// definitions are validated when Animate or ParseAnimation uses them.
+func (t Theme) WithAnimations(overrides map[string]Animation) Theme {
+	out := t.Clone()
+	if out.Animations == nil {
+		out.Animations = map[string]Animation{}
+	}
+	for name, anim := range overrides {
+		out.Animations[name] = cloneAnimation(anim)
+	}
+	return out
+}
+
 func (t Theme) isZero() bool {
-	return t.Colors == nil && t.Spacing == nil && t.Radius == nil && t.FontSize == nil && t.Shadows == nil
+	return t.Colors == nil && t.Spacing == nil && t.Radius == nil && t.FontSize == nil && t.Shadows == nil && t.Animations == nil
 }
 
 func (t Theme) complete() Theme {
@@ -116,6 +161,11 @@ func (t Theme) complete() Theme {
 	}
 	if out.Shadows == nil {
 		out.Shadows = def.Shadows
+	}
+	if out.Animations == nil {
+		out.Animations = def.Animations
+	} else {
+		out.Animations = cloneAnimations(out.Animations)
 	}
 	return out
 }
